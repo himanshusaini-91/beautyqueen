@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-plum: #482338;
+  --color-berry: #84455e;
+  --color-ink: #34262e;
+  --color-muted: #64515b;
+  --color-paper: #fffdfa;
+  --color-cream: #faf4ed;
+  --color-wash: #f7edef;
+  --color-edge: #e6d8da;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.bq-container {
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .bq-container {
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .bq-container {
+    padding-left: 5.55%;
+    padding-right: 5.55%;
+  }
+}
+
+.bq-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 6.05vw, 6.1rem);
+  line-height: 0.94;
+  font-weight: 500;
+  letter-spacing: -0.052em;
+}
+
+.bq-page-title {
+  font-family: var(--font-display);
+  font-size: clamp(3.25rem, 5.5vw, 5.25rem);
+  line-height: 1.02;
+  font-weight: 500;
+  letter-spacing: -0.047em;
+}
+
+.bq-section-title {
+  font-family: var(--font-display);
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.bq-wordmark {
+  font-family: var(--font-display);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+}
+
+.bq-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--color-berry);
+}
+
+.bq-underline-link {
+  text-decoration: underline;
+  text-decoration-color: rgba(132, 69, 94, 0.6);
+  text-underline-offset: 4px;
+}
+
+.bq-underline-link:hover {
+  color: var(--color-berry);
+  text-decoration-color: var(--color-berry);
+}
+
+/* Custom radio styling matching BeautyQueen blush selection */
+.bq-radio-card:has(input:checked) {
+  background-color: var(--color-wash);
+  border-color: var(--color-plum);
+}
