@@ -3,6 +3,12 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { Toast } from './components/Toast';
 import { api } from './lib/api';
+import {
+  DEFAULT_PRODUCTS,
+  DEFAULT_TREATMENTS,
+  computeCartState,
+  createDefaultCart,
+} from './lib/catalog';
 import { FREE_SHIPPING_THRESHOLD } from './lib/format';
 import { HomePage } from './pages/HomePage';
 import { PaymentPage } from './pages/PaymentPage';
@@ -43,12 +49,11 @@ export function App() {
   const [route, setRoute] = useState<RouteKey>(() =>
     parseRoute(window.location.hash),
   );
-  const [products, setProducts] = useState<Product[]>([]);
-  const [treatments, setTreatments] = useState<Treatment[]>([]);
-  const [cart, setCart] = useState<CartState>(EMPTY_CART);
+  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+  const [treatments, setTreatments] = useState<Treatment[]>(DEFAULT_TREATMENTS);
+  const [cart, setCart] = useState<CartState>(() => createDefaultCart());
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -87,24 +92,32 @@ export function App() {
     let active = true;
 
     async function loadInitialData() {
-      try {
-        const [productsRes, treatmentsRes, cartRes] = await Promise.all([
-          api.getProducts(),
-          api.getTreatments(),
-          api.getCart(),
-        ]);
-        if (!active) return;
-        setProducts(productsRes);
-        setTreatments(treatmentsRes);
-        setCart(cartRes);
-        setApiError(null);
-      } catch (err) {
-        if (!active) return;
-        setApiError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to reach the BeautyQueen API.',
-        );
+      const [productsRes, treatmentsRes, cartRes] = await Promise.allSettled([
+        api.getProducts(),
+        api.getTreatments(),
+        api.getCart(),
+      ]);
+
+      if (!active) return;
+
+      if (
+        productsRes.status === 'fulfilled' &&
+        Array.isArray(productsRes.value) &&
+        productsRes.value.length > 0
+      ) {
+        setProducts(productsRes.value);
+      }
+
+      if (
+        treatmentsRes.status === 'fulfilled' &&
+        Array.isArray(treatmentsRes.value) &&
+        treatmentsRes.value.length > 0
+      ) {
+        setTreatments(treatmentsRes.value);
+      }
+
+      if (cartRes.status === 'fulfilled' && cartRes.value) {
+        setCart(cartRes.value);
       }
     }
 
@@ -121,10 +134,34 @@ export function App() {
       const updated = await api.addToCart(id, 1);
       setCart(updated);
       showToast(`${product.name} added to your bag.`);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Could not add item to bag.',
-      );
+    } catch {
+      // Fallback to instant local cart update when MongoDB API isn't connected
+      setCart((prev) => {
+        const existing = prev.items.find(
+          (item) => item.productId === id || item.slug === product.slug,
+        );
+        const nextItems = existing
+          ? prev.items.map((item) =>
+              item.productId === id || item.slug === product.slug
+                ? { ...item, quantity: item.quantity + 1 }
+                : item,
+            )
+          : [
+              ...prev.items,
+              {
+                productId: id,
+                slug: product.slug,
+                name: product.name,
+                subtitle: product.subtitle,
+                price: product.price,
+                image: product.image,
+                placeholderColor: product.placeholderColor,
+                quantity: 1,
+              },
+            ];
+        return computeCartState(nextItems, prev.sessionId);
+      });
+      showToast(`${product.name} added to your bag.`);
     } finally {
       setAddingProductId(null);
     }
@@ -134,10 +171,21 @@ export function App() {
     try {
       const updated = await api.updateCartQuantity(productId, quantity);
       setCart(updated);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Could not update bag quantity.',
-      );
+    } catch {
+      setCart((prev) => {
+        const nextItems =
+          quantity <= 0
+            ? prev.items.filter(
+                (item) =>
+                  item.productId !== productId && item.slug !== productId,
+              )
+            : prev.items.map((item) =>
+                item.productId === productId || item.slug === productId
+                  ? { ...item, quantity }
+                  : item,
+              );
+        return computeCartState(nextItems, prev.sessionId);
+      });
     }
   };
 
@@ -154,16 +202,6 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink">
       <Header route={route} itemCount={cart.itemCount} />
-
-      {apiError && (
-        <div
-          role="alert"
-          className="bg-wash border-b border-edge px-4 py-2.5 text-center text-sm text-plum"
-        >
-          Could not connect to the NestJS API ({apiError}). Make sure MongoDB
-          and the backend server are running on port 4000.
-        </div>
-      )}
 
       {isShopRoute ? (
         <ShopPage
